@@ -101,7 +101,7 @@ function genPetal(cx, cy, angle, len, wRatio, bloom) {
     const up = -Math.PI / 2;
     const eff = lerp(up, angle, bloom);
     const maxW = len * wRatio;
-    const seg = 22;
+    const seg = 10;
     const pts = [];
     for (let i = 0; i <= seg; i++) {
         const t = i / seg, d = t * len, hw = petalHalfWidth(t, maxW), p = eff + Math.PI / 2;
@@ -114,14 +114,13 @@ function genPetal(cx, cy, angle, len, wRatio, bloom) {
     return pts;
 }
 
-function drawPetal(pts, base, tip, glow, tx, ty) {
+function drawPetal(pts, base, glow) {
     ctx.beginPath(); ctx.moveTo(pts[0].x, pts[0].y);
     for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
     ctx.closePath();
-    const g = ctx.createLinearGradient(pts[0].x, pts[0].y, tx, ty);
-    g.addColorStop(0, base); g.addColorStop(1, tip);
-    ctx.fillStyle = g; ctx.fill();
-    ctx.strokeStyle = glow; ctx.lineWidth = 1; ctx.shadowBlur = 12; ctx.shadowColor = glow;
+    ctx.fillStyle = base; ctx.fill();
+    ctx.strokeStyle = glow; ctx.lineWidth = 1;
+    ctx.shadowBlur = 4; ctx.shadowColor = glow;
     ctx.stroke(); ctx.shadowBlur = 0;
 }
 
@@ -129,8 +128,7 @@ function drawStem(x1, y1, x2, y2, color) {
     const dy = y2 - y1;
     ctx.beginPath(); ctx.moveTo(x1, y1);
     ctx.bezierCurveTo(x1 - 18, y1 + dy * 0.33, x2 + 18, y2 - dy * 0.33, x2, y2);
-    ctx.strokeStyle = color; ctx.lineWidth = 4; ctx.shadowBlur = 5; ctx.shadowColor = color;
-    ctx.stroke(); ctx.shadowBlur = 0;
+    ctx.strokeStyle = color; ctx.lineWidth = 4; ctx.stroke();
 }
 
 function drawStamens(cx, cy, count, len, bloom) {
@@ -141,12 +139,12 @@ function drawStamens(cx, cy, count, len, bloom) {
         ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(ex, ey);
         ctx.strokeStyle = '#a08060'; ctx.lineWidth = 1.2; ctx.stroke();
         ctx.beginPath(); ctx.arc(ex, ey, 2.5, 0, Math.PI * 2);
-        ctx.fillStyle = '#e8973a'; ctx.shadowBlur = 8; ctx.shadowColor = '#e8973a';
+        ctx.fillStyle = '#e8973a'; ctx.shadowBlur = 3; ctx.shadowColor = '#e8973a';
         ctx.fill(); ctx.shadowBlur = 0;
     }
 }
 
-function drawOneLily(rootX, rootY, stemGrowth, bloom, scale, colors) {
+function drawOneLily(rootX, rootY, stemGrowth, bloom, scale, colors, isMain) {
     const maxH = height * 0.46 * scale;
     const stemH = maxH * stemGrowth;
     const sway = Math.sin(time * 0.5 + rootX * 0.007) * 10 * stemGrowth;
@@ -155,39 +153,25 @@ function drawOneLily(rootX, rootY, stemGrowth, bloom, scale, colors) {
     drawStem(rootX, rootY, fx, fy, colors.stemColor);
 
     const stLen = (16 + 20 * bloom) * scale;
-    drawStamens(fx, fy, 6, stLen, bloom);
+    drawStamens(fx, fy, isMain ? 6 : 4, stLen, bloom);
 
     const petLen = (45 + 85 * Math.pow(bloom, 0.65)) * scale;
     const wRatio = 0.14 + 0.16 * bloom;
-    const petalCount = 8;
+    const petalCount = isMain ? 8 : 5;
 
     for (let i = 0; i < petalCount; i++) {
         const a = (i / petalCount) * Math.PI * 2 - Math.PI / 2;
-        const flutter = Math.sin(time * 2.2 + i * 1.5 + rootX) * 0.05;
+        const flutter = Math.sin(time * 2.2 + i * 1.5 + rootX) * 0.04;
         const adjA = a + flutter;
         const pts = genPetal(fx, fy, adjA, petLen, wRatio, bloom);
-
-        const up = -Math.PI / 2;
-        const eff = lerp(up, adjA, bloom);
-        const tx = fx + Math.cos(eff) * petLen, ty = fy + Math.sin(eff) * petLen;
-
-        drawPetal(pts, colors.baseColor, colors.tipColor, colors.glowColor, tx, ty);
-
-        // Subtle centre vein on inner petals
-        if (i % 2 === 1) {
-            ctx.beginPath(); ctx.moveTo(fx, fy);
-            for (let s = 0; s <= 10; s++) {
-                const t = s / 10, d = t * petLen * 0.8;
-                ctx.lineTo(fx + Math.cos(eff) * d, fy + Math.sin(eff) * d);
-            }
-            ctx.strokeStyle = 'rgba(255,220,230,0.10)'; ctx.lineWidth = 0.6; ctx.stroke();
-        }
+        drawPetal(pts, colors.baseColor, colors.glowColor);
     }
 
     // Core
     const pulse = 0.3 + 0.7 * Math.max(0, 1 - Math.abs(bloom - 0.5) * 2);
     ctx.beginPath(); ctx.arc(fx, fy, 5 * scale, 0, Math.PI * 2);
-    ctx.fillStyle = '#fff5f5'; ctx.shadowBlur = 30 * pulse; ctx.shadowColor = colors.glowColor;
+    ctx.fillStyle = '#fff5f5';
+    ctx.shadowBlur = 12 * pulse; ctx.shadowColor = colors.glowColor;
     ctx.fill(); ctx.shadowBlur = 0;
 }
 
@@ -196,7 +180,8 @@ function drawOneLily(rootX, rootY, stemGrowth, bloom, scale, colors) {
 // ============================================================
 
 function spawnPollen(cx, cy, count, color) {
-    for (let i = 0; i < count; i++) {
+    if (pollen.length > 60) return;
+    for (let i = 0; i < count && pollen.length < 60; i++) {
         pollen.push({
             x: cx + (Math.random() - 0.5) * 50,
             y: cy + (Math.random() - 0.5) * 50,
@@ -216,9 +201,8 @@ function updatePollen() {
         p.life -= 0.006; p.vy -= 0.004;
         if (p.life <= 0 || p.y < -30) { pollen.splice(i, 1); continue; }
         ctx.beginPath(); ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
-        ctx.fillStyle = p.color; ctx.globalAlpha = p.life * 0.5;
-        ctx.shadowBlur = 8; ctx.shadowColor = p.color;
-        ctx.fill(); ctx.shadowBlur = 0; ctx.globalAlpha = 1;
+        ctx.fillStyle = p.color; ctx.globalAlpha = p.life * 0.4;
+        ctx.fill(); ctx.globalAlpha = 1;
     }
 }
 
@@ -241,21 +225,19 @@ function renderText() {
     ctx.textBaseline = 'middle';
     ctx.globalAlpha = textOpacity;
 
-    // Deep outer glow
-    ctx.shadowBlur = 60;
-    ctx.shadowColor = 'rgba(255, 120, 160, 0.5)';
     ctx.font = `${sz}px "Georgia", "Times New Roman", serif`;
+    // Outer glow
+    ctx.shadowBlur = 20;
+    ctx.shadowColor = 'rgba(255, 120, 160, 0.5)';
     ctx.fillStyle = 'rgba(255, 245, 245, 0.3)';
     ctx.fillText("you're pretty", width / 2, y);
-
     // Main text
-    ctx.shadowBlur = 30;
+    ctx.shadowBlur = 12;
     ctx.shadowColor = '#ffa0b8';
     ctx.fillStyle = '#fff5f5';
     ctx.fillText("you're pretty", width / 2, y);
-
-    // Sparkle dots around text
-    for (let s = 0; s < 6; s++) {
+    // Sparkle dots
+    for (let s = 0; s < 5; s++) {
         const sa = time * 0.8 + s * 1.05;
         const sd = sz * 2.4 + Math.sin(time * 0.5 + s) * 8;
         const sx = width / 2 + Math.cos(sa) * sd;
@@ -263,7 +245,6 @@ function renderText() {
         const ss = 1.5 + Math.sin(time * 1.5 + s * 2) * 0.8;
         ctx.beginPath(); ctx.arc(sx, sy, ss, 0, Math.PI * 2);
         ctx.fillStyle = 'rgba(255, 200, 220, 0.5)';
-        ctx.shadowBlur = 15; ctx.shadowColor = '#ffa0b8';
         ctx.fill();
     }
     ctx.shadowBlur = 0;
@@ -345,7 +326,7 @@ function renderLoop(ts) {
             const x = baseX + st.offX;
             const b = Math.max(0, smoothBloomFactor + st.bloomOff);
             const g = Math.max(0.1, smoothStemGrowth + st.bloomOff * 0.5);
-            drawOneLily(x, height, g, b, st.scale, cl);
+            drawOneLily(x, height, g, b, st.scale, cl, st.bloomOff === 0);
 
             // Spawn pollen from main stems when blooming
             if (st.bloomOff === 0 && b > 0.3 && Math.random() < b * 0.08) {
@@ -366,7 +347,7 @@ function initMediaPipe() {
     const hands = new Hands({
         locateFile: (f) => `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${f}`,
     });
-    hands.setOptions({ maxNumHands: 2, modelComplexity: 1, minDetectionConfidence: 0.7, minTrackingConfidence: 0.7 });
+    hands.setOptions({ maxNumHands: 2, modelComplexity: 0, minDetectionConfidence: 0.6, minTrackingConfidence: 0.6 });
     hands.onResults((r) => {
         currentHandData = r.multiHandLandmarks
             ? r.multiHandLandmarks.map((lm, i) => ({
@@ -377,6 +358,6 @@ function initMediaPipe() {
     });
     new Camera(videoElement, {
         onFrame: async () => { await hands.send({ image: videoElement }); },
-        width: 1280, height: 720, facingMode: 'user',
+        width: 640, height: 480, facingMode: 'user',
     }).start();
 }
