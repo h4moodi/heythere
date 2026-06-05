@@ -298,12 +298,11 @@ function renderLoop(ts) {
     bgCtx.fillStyle = grad;
     bgCtx.fillRect(0, 0, width, height);
 
-    // --- Square PIP webcam (bottom-right, above iPhone home bar) ---
+    // --- Square PIP webcam (top-right, below iPhone notch) ---
     if (videoElement.readyState >= 2) {
         const s = Math.min(width, height) * 0.17;
-        const pad = 12;
-        const safeBtm = 28;
-        const px = width - s - pad, py = height - s - safeBtm;
+        const pad = 14;
+        const px = width - s - pad, py = pad;
         bgCtx.save();
         bgCtx.translate(px + s, py);
         bgCtx.scale(-1, 1);
